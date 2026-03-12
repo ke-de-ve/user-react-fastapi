@@ -47,9 +47,10 @@ export default function App() {
             setSubmitting(true);
             setError('');
 
-            if (editingId !== null) {
+            if (editingId !== null && editingId === Number(form.id)) {
                 // update existing user
-                await updateUser(editingId, {
+                await updateUser({
+                    id: editingId,
                     first_name: form.first_name,
                     last_name: form.last_name,
                     department: form.department,

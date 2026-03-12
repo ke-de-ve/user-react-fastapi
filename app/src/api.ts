@@ -36,8 +36,8 @@ export async function createUser(payload: CreateUserInput): Promise<User> {
     return handleResponse<User>(response);
 }
 
-export async function updateUser(userId: number, payload: UpdateUserInput): Promise<User> {
-    const response = await fetch(`${API_BASE_URL}/users/${userId}`, {
+export async function updateUser(payload: UpdateUserInput): Promise<User> {
+    const response = await fetch(`${API_BASE_URL}/users`, {
         method: 'PUT',
         headers: {
             'Content-Type': 'application/json',

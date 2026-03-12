@@ -6,3 +6,7 @@ __pycache__
 
 # Node/React
 /app/node_modules/
+
+# database files
+backend/users.db
+backend/users.db.wal
