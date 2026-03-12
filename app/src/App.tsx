@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useState } from 'react';
-import { createUser, deleteUser, fetchUsers } from './api';
+import { createUser, deleteUser, fetchUsers, updateUser } from './api';
 import type { User } from './types';
 
 const emptyForm = {
@@ -15,6 +15,8 @@ export default function App() {
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState('');
     const [form, setForm] = useState(emptyForm);
+    // when not null we're editing an existing user
+    const [editingId, setEditingId] = useState<number | null>(null);
 
     async function loadUsers() {
         try {
@@ -45,17 +47,33 @@ export default function App() {
             setSubmitting(true);
             setError('');
 
-            await createUser({
-                id: Number(form.id),
-                first_name: form.first_name,
-                last_name: form.last_name,
-                department: form.department,
-            });
+            if (editingId !== null) {
+                // update existing user
+                await updateUser(editingId, {
+                    first_name: form.first_name,
+                    last_name: form.last_name,
+                    department: form.department,
+                });
+            } else {
+                await createUser({
+                    id: Number(form.id),
+                    first_name: form.first_name,
+                    last_name: form.last_name,
+                    department: form.department,
+                });
+            }
 
             setForm(emptyForm);
+            setEditingId(null);
             await loadUsers();
         } catch (err) {
-            setError(err instanceof Error ? err.message : 'Failed to create user');
+            setError(
+                err instanceof Error
+                    ? err.message
+                    : editingId !== null
+                    ? 'Failed to update user'
+                    : 'Failed to create user'
+            );
         } finally {
             setSubmitting(false);
         }
@@ -64,6 +82,11 @@ export default function App() {
     async function handleDelete(userId: number) {
         try {
             setError('');
+            // if we were editing this user, cancel
+            if (editingId === userId) {
+                setEditingId(null);
+                setForm(emptyForm);
+            }
             await deleteUser(userId);
             await loadUsers();
         } catch (err) {
@@ -87,6 +110,7 @@ export default function App() {
                             placeholder="ID"
                             value={form.id}
                             onChange={(e) => setForm({ ...form, id: e.target.value })}
+                            disabled={editingId !== null}
                         />
                         <input
                             type="text"
@@ -107,8 +131,24 @@ export default function App() {
                             onChange={(e) => setForm({ ...form, department: e.target.value })}
                         />
                         <button type="submit" disabled={submitting}>
-                            {submitting ? 'Saving...' : 'Create User'}
+                            {submitting
+                                ? 'Saving...'
+                                : editingId !== null
+                                ? 'Update User'
+                                : 'Create User'}
                         </button>
+                        {editingId !== null && (
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setEditingId(null);
+                                    setForm(emptyForm);
+                                    setError('');
+                                }}
+                            >
+                                Cancel
+                            </button>
+                        )}
                     </form>
                 </section>
 
@@ -137,12 +177,27 @@ export default function App() {
                                         <p>ID: {user.id}</p>
                                         <p>Department: {user.department}</p>
                                     </div>
-                                    <button
-                                        className="danger"
-                                        onClick={() => void handleDelete(user.id)}
-                                    >
-                                        Delete
-                                    </button>
+                                    <div className="button-group">
+                                        <button
+                                            onClick={() => {
+                                                setEditingId(user.id);
+                                                setForm({
+                                                    id: String(user.id),
+                                                    first_name: user.first_name,
+                                                    last_name: user.last_name,
+                                                    department: user.department,
+                                                });
+                                            }}
+                                        >
+                                            Edit
+                                        </button>
+                                        <button
+                                            className="danger"
+                                            onClick={() => void handleDelete(user.id)}
+                                        >
+                                            Delete
+                                        </button>
+                                    </div>
                                 </div>
                             ))}
                         </div>

@@ -1,4 +1,4 @@
-import type { CreateUserInput, User } from './types';
+import type { CreateUserInput, UpdateUserInput, User } from './types';
 
 const API_BASE_URL = 'http://localhost:8001';
 
@@ -27,6 +27,18 @@ export async function fetchUsers(): Promise<User[]> {
 export async function createUser(payload: CreateUserInput): Promise<User> {
     const response = await fetch(`${API_BASE_URL}/users`, {
         method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload),
+    });
+
+    return handleResponse<User>(response);
+}
+
+export async function updateUser(userId: number, payload: UpdateUserInput): Promise<User> {
+    const response = await fetch(`${API_BASE_URL}/users/${userId}`, {
+        method: 'PUT',
         headers: {
             'Content-Type': 'application/json',
         },
