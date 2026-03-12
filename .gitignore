@@ -3,3 +3,6 @@
 # python
 .venv
 __pycache__
+
+# Node/React
+/app/node_modules/
