@@ -1,0 +1,5 @@
+/.idea/
+
+# python
+.venv
+__pycache__
