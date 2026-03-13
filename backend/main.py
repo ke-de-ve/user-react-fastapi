@@ -3,6 +3,7 @@ from typing import List
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 from fastapi.middleware.cors import CORSMiddleware
+import duckdb
 
 
 app = FastAPI(title="User API")
@@ -32,23 +33,41 @@ class UserUpdate(BaseModel):
     department: str
 
 
-# DuckDB connection. Use a file-based database for persistence.
-import duckdb
+class Database:
+    def __init__(self, db_path: str = "users.db"):
+        self.connection = duckdb.connect(database=db_path, read_only=False)
+        self._initialize_table()
+    
+    def _initialize_table(self):
+        """Initialize the users table if it doesn't exist."""
+        self.connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS users (
+                id INTEGER PRIMARY KEY,
+                first_name VARCHAR,
+                last_name VARCHAR,
+                department VARCHAR
+            )
+            """
+        )
+    
+    def execute(self, query: str, parameters: tuple = ()):
+        """Execute a SQL query with optional parameters."""
+        return self.connection.execute(query, parameters)
+    
+    def fetch_one(self, query: str, parameters: tuple = ()):
+        """Execute a query and fetch one result."""
+        result = self.connection.execute(query, parameters)
+        return result.fetchone()
+    
+    def fetch_all(self, query: str, parameters: tuple = ()):
+        """Execute a query and fetch all results."""
+        result = self.connection.execute(query, parameters)
+        return result.fetchall()
 
-db = duckdb.connect(database="users.db", read_only=False)
 
-# initialize table
-# columns mirror User model
-_db_setup = db.execute(
-    """
-    CREATE TABLE IF NOT EXISTS users (
-        id INTEGER PRIMARY KEY,
-        first_name VARCHAR,
-        last_name VARCHAR,
-        department VARCHAR
-    )
-    """
-).fetchall()
+# Create database instance
+db = Database()
 
 
 # helper functions using SQL
@@ -65,7 +84,7 @@ def root():
 @app.post("/users", response_model=User)
 def create_user(user: User):
     # ensure unique id
-    existing = db.execute("SELECT id FROM users WHERE id = ?", (user.id,)).fetchone()
+    existing = db.fetch_one("SELECT id FROM users WHERE id = ?", (user.id,))
     if existing:
         raise HTTPException(status_code=400, detail="User with this ID already exists")
 
@@ -78,16 +97,16 @@ def create_user(user: User):
 
 @app.get("/users", response_model=List[User])
 def list_users():
-    rows = db.execute("SELECT id, first_name, last_name, department FROM users").fetchall()
+    rows = db.fetch_all("SELECT id, first_name, last_name, department FROM users")
     return [_row_to_user(r) for r in rows]
 
 
 @app.get("/users/{user_id}", response_model=User)
 def get_user(user_id: int):
-    row = db.execute(
+    row = db.fetch_one(
         "SELECT id, first_name, last_name, department FROM users WHERE id = ?",
         (user_id,),
-    ).fetchone()
+    )
     if not row:
         raise HTTPException(status_code=404, detail="User not found")
     return _row_to_user(row)
@@ -96,7 +115,7 @@ def get_user(user_id: int):
 @app.put("/users", response_model=User)
 def update_user(user_update: UserUpdate):
     # check existence
-    row = db.execute("SELECT id FROM users WHERE id = ?", (user_update.id,)).fetchone()
+    row = db.fetch_one("SELECT id FROM users WHERE id = ?", (user_update.id,))
     if not row:
         raise HTTPException(status_code=404, detail="User not found")
 
@@ -115,7 +134,7 @@ def update_user(user_update: UserUpdate):
 @app.delete("/users/{user_id}")
 def delete_user(user_id: int):
     # check existence
-    row = db.execute("SELECT id FROM users WHERE id = ?", (user_id,)).fetchone()
+    row = db.fetch_one("SELECT id FROM users WHERE id = ?", (user_id,))
     if not row:
         raise HTTPException(status_code=404, detail="User not found")
     
